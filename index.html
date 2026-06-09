@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>專案行事曆</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/fullcalendar/6.1.11/index.global.min.css" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/fullcalendar/6.1.11/index.global.min.js"></script>
+<style>
+/* ═══════════════════════════════════════════════════════
+   Design Tokens
+═══════════════════════════════════════════════════════ */
+:root {
+  --bg:           #F2F2F7;
+  --sidebar-bg:   rgba(248,248,252,0.94);
+  --surface:      #FFFFFF;
+  --surface-2:    #F9F9FB;
+  --border:       rgba(60,60,67,0.08);
+  --border-med:   rgba(60,60,67,0.14);
+  --text-1:       #1C1C1E;
+  --text-2:       #636366;
+  --text-3:       #AEAEB2;
+  --text-4:       #C7C7CC;
+  --accent:       #007AFF;
+  --accent-h:     #0071E3;
+  --green:        #34C759;
+  --red:          #FF3B30;
+  --orange:       #FF9500;
+  --sidebar-w:    272px;
+  --r-xs:  6px;
+  --r-sm:  10px;
+  --r-md:  14px;
+  --r-lg:  18px;
+  --r-xl:  22px;
+  --shadow-xs: 0 1px 2px rgba(0,0,0,.05);
+  --shadow-sm: 0 2px 8px rgba(0,0,0,.07), 0 0 0 .5px rgba(0,0,0,.06);
+  --shadow-md: 0 4px 20px rgba(0,0,0,.09), 0 0 0 .5px rgba(0,0,0,.06);
+  --shadow-lg: 0 12px 40px rgba(0,0,0,.14);
+  --ease: cubic-bezier(.4,0,.2,1);
+  --spring: cubic-bezier(.34,1.56,.64,1);
+}
+
+/* ═══════════════════════════════════════════════════════
+   Base
+═══════════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+  background: var(--bg);
+  color: var(--text-1);
+  display: flex;
+  overflow: hidden;
+  height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ═══════════════════════════════════════════════════════
+   Sidebar
+═══════════════════════════════════════════════════════ */
+#sidebar {
+  width: var(--sidebar-w);
+  flex-shrink: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--sidebar-bg);
+  backdrop-filter: blur(32px) saturate(200%);
+  -webkit-backdrop-filter: blur(32px) saturate(200%);
+  border-right: 1px solid var(--border);
+}
+
+/* ── App Header ── */
+#sb-header {
+  padding: 22px 18px 14px;
+}
+#sb-logo {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+#sb-logo .icon {
+  width: 32px; height: 32px;
+  background: linear-gradient(145deg, #007AFF, #5856D6);
+  border-radius: 9px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px;
+  box-shadow: 0 2px 8px rgba(0,122,255,.35);
+  flex-shrink: 0;
+}
+#sb-logo .title {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--text-1);
+}
+#sb-logo .sub {
+  font-size: 11px;
+  color: var(--text-3);
+  margin-top: 1px;
+}
+
+/* ── Section header row ── */
+.sb-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 14px 7px 18px;
+}
+.sb-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .7px;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+#settings-btn {
+  background: none; border: none; cursor: pointer;
+  color: var(--text-3); font-size: 14px;
+  width: 24px; height: 24px; border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  transition: color .13s, background .13s; padding: 0;
+}
+#settings-btn:hover { color: var(--accent); background: rgba(0,122,255,.08); }
+.settings-back {
+  background: none; border: none; cursor: pointer;
+  color: var(--accent); font-size: 20px; font-weight: 300;
+  padding: 0 4px; line-height: 1; border-radius: 6px;
+  transition: background .13s;
+}
+.settings-back:hover { background: rgba(0,122,255,.08); }
+
+/* ── Sources / Settings section ── */
+#src-section {
+  flex: 1; display: flex; flex-direction: column;
+  min-height: 0; overflow: hidden;
+}
+#src-section[hidden] { display: none; }
+#settings-section {
+  flex: 1; display: flex; flex-direction: column;
+  min-height: 0; overflow: hidden;
+}
+#settings-section[hidden] { display: none; }
+#status-panel {
+  flex: 1; overflow-y: auto; padding: 2px 10px 4px;
+  scrollbar-width: none;
+}
+#status-panel::-webkit-scrollbar { display: none; }
+.sp-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 8px; border-radius: var(--r-sm);
+  transition: background .13s;
+}
+.sp-row:hover { background: rgba(0,0,0,.04); }
+.sp-swatch {
+  width: 26px; height: 26px; border-radius: 50%;
+  flex-shrink: 0; position: relative; cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0,0,0,.22); overflow: hidden;
+}
+.sp-swatch input[type=color] {
+  position: absolute; inset: -4px; opacity: 0; cursor: pointer;
+  width: calc(100% + 8px); height: calc(100% + 8px); border: none; padding: 0;
+}
+.sp-label { flex: 1; font-size: 13px; font-weight: 500; color: var(--text-1); }
+.sp-hex {
+  font-size: 11px; font-family: 'SF Mono', ui-monospace, monospace;
+  color: var(--text-3); letter-spacing: .4px;
+}
+#reset-colors-btn {
+  margin: 6px 10px 8px; padding: 8px;
+  background: rgba(0,0,0,.05); border: none; border-radius: var(--r-sm);
+  color: var(--text-2); font-size: 12px; font-family: inherit;
+  cursor: pointer; text-align: center; transition: background .13s;
+}
+#reset-colors-btn:hover { background: rgba(0,0,0,.09); }
+
+/* ── Sheet List ── */
+#sheet-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 2px 10px 4px;
+  scrollbar-width: none;
+}
+#sheet-list::-webkit-scrollbar { display: none; }
+
+/* Empty state */
+#empty-hint {
+  padding: 28px 16px;
+  text-align: center;
+}
+#empty-hint .em-icon { font-size: 32px; margin-bottom: 10px; opacity: .5; }
+#empty-hint p {
+  font-size: 13px;
+  color: var(--text-3);
+  line-height: 1.55;
+}
+
+/* ── Sheet Card ── */
+.sc {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 8px;
+  border-radius: var(--r-sm);
+  transition: background .13s var(--ease);
+  position: relative;
+  cursor: default;
+  user-select: none;
+}
+.sc:hover { background: rgba(0,0,0,.04); }
+.sc.sc-off { opacity: .45; }
+
+/* Color dot */
+.sc-dot-shell {
+  flex-shrink: 0;
+  width: 28px; height: 28px;
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+}
+.sc-dot {
+  width: 12px; height: 12px;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform .2s var(--spring);
+  flex-shrink: 0;
+}
+.sc-dot:hover { transform: scale(1.4); }
+/* Loading ring */
+.sc-dot-shell.sc-loading::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  border-top-color: var(--accent);
+  animation: spin .7s linear infinite;
+}
+/* Error pulse */
+.sc-dot-shell.sc-error .sc-dot {
+  background: var(--red) !important;
+  animation: pulse-red 1.6s ease-in-out infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse-red {
+  0%,100% { box-shadow: 0 0 0 0 rgba(255,59,48,.4); }
+  50%      { box-shadow: 0 0 0 5px rgba(255,59,48,0); }
+}
+
+/* Sheet info */
+.sc-info { flex: 1; min-width: 0; }
+.sc-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sc-stat {
+  font-size: 11px;
+  color: var(--text-3);
+  margin-top: 1.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sc-stat.s-ok  { color: #1A7F3C; }
+.sc-stat.s-err { color: var(--red); }
+
+/* iOS Toggle */
+.ios-toggle {
+  flex-shrink: 0;
+  position: relative;
+  width: 38px; height: 22px;
+  cursor: pointer;
+  display: block;
+}
+.ios-toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+.ios-track {
+  position: absolute; inset: 0;
+  background: #E5E5EA;
+  border-radius: 22px;
+  transition: background .22s var(--ease);
+}
+.ios-thumb {
+  position: absolute;
+  width: 18px; height: 18px;
+  background: #fff;
+  border-radius: 50%;
+  top: 2px; left: 2px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.28);
+  transition: transform .22s var(--spring);
+}
+.ios-toggle input:checked ~ .ios-track { background: var(--green); }
+.ios-toggle input:checked ~ .ios-thumb { transform: translateX(16px); }
+
+/* Delete / Edit btn */
+.sc-del, .sc-edit {
+  opacity: 0;
+  flex-shrink: 0;
+  width: 22px; height: 22px;
+  border: none; background: none;
+  color: var(--text-3);
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  transition: opacity .13s, background .13s, color .13s;
+  padding: 0; line-height: 1;
+}
+.sc:hover .sc-del,
+.sc:hover .sc-edit { opacity: 1; }
+.sc-del:hover  { background: rgba(255,59,48,.12); color: var(--red); }
+.sc-edit:hover { background: rgba(0,122,255,.12);  color: var(--accent); }
+
+/* ── Add Button ── */
+#add-btn {
+  margin: 6px 10px 4px;
+  padding: 9px 12px;
+  border: 1.5px dashed var(--border-med);
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--text-3);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: center;
+  transition: all .15s var(--ease);
+  font-family: inherit;
+  letter-spacing: .1px;
+}
+#add-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(0,122,255,.05);
+}
+
+/* ── Add Form ── */
+#add-form {
+  margin: 0 10px 8px;
+  background: var(--surface);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-md);
+  padding: 14px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: slideDown .2s var(--ease);
+}
+#add-form[hidden] { display: none; }
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.af-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  letter-spacing: .2px;
+  margin-bottom: 3px;
+  display: block;
+}
+.af-input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1.5px solid var(--border-med);
+  border-radius: var(--r-xs);
+  font-size: 13px;
+  font-family: inherit;
+  color: var(--text-1);
+  background: var(--surface-2);
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.af-input::placeholder { color: var(--text-4); }
+.af-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0,122,255,.12);
+  background: var(--surface);
+}
+.af-actions { display: flex; gap: 6px; }
+.btn-ok {
+  flex: 1;
+  padding: 9px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--r-xs);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background .13s;
+}
+.btn-ok:hover { background: var(--accent-h); }
+.btn-cancel {
+  padding: 9px 13px;
+  background: rgba(0,0,0,.06);
+  color: var(--text-2);
+  border: none;
+  border-radius: var(--r-xs);
+  font-size: 13px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background .13s;
+}
+.btn-cancel:hover { background: rgba(0,0,0,.1); }
+
+/* ── Sidebar Footer ── */
+#sb-footer {
+  padding: 10px 18px 14px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text-4);
+  line-height: 1.5;
+}
+
+/* ═══════════════════════════════════════════════════════
+   Main
+═══════════════════════════════════════════════════════ */
+#main {
+  flex: 1;
+  min-width: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* ── Top bar ── */
+#topbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px 0;
+  gap: 12px;
+}
+
+.tb-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tb-pill {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #fff;
+  opacity: .9;
+}
+.tb-pill .p-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.7);
+}
+.tb-pill-off {
+  background: rgba(0,0,0,.06) !important;
+  color: var(--text-3) !important;
+}
+
+#global-stat {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--text-3);
+  padding: 5px 12px;
+  background: rgba(0,0,0,.05);
+  border-radius: 20px;
+  white-space: nowrap;
+}
+#global-stat.gs-ok { color: #1A7F3C; background: rgba(52,199,89,.1); }
+
+/* ── Calendar Wrap ── */
+#cal-wrap {
+  flex: 1;
+  padding: 14px 24px 24px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+#calendar {
+  background: var(--surface);
+  border-radius: var(--r-xl);
+  box-shadow: var(--shadow-md);
+  padding: 22px 24px 20px;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* ═══════════════════════════════════════════════════════
+   FullCalendar Overrides
+═══════════════════════════════════════════════════════ */
+.fc {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif !important;
+  height: 100% !important;
+}
+.fc-toolbar { margin-bottom: 18px !important; }
+.fc .fc-toolbar-title {
+  font-size: 21px !important;
+  font-weight: 700 !important;
+  letter-spacing: -.4px !important;
+  color: var(--text-1) !important;
+}
+.fc .fc-button {
+  border-radius: 9px !important;
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  border: none !important;
+  padding: 6px 13px !important;
+  transition: all .13s !important;
+  font-family: inherit !important;
+}
+.fc .fc-button-primary {
+  background: rgba(0,0,0,.06) !important;
+  color: var(--text-1) !important;
+}
+.fc .fc-button-primary:hover:not(:disabled) {
+  background: rgba(0,0,0,.1) !important;
+}
+.fc .fc-button-primary.fc-button-active {
+  background: var(--accent) !important;
+  color: #fff !important;
+  box-shadow: 0 2px 8px rgba(0,122,255,.3) !important;
+}
+.fc .fc-today-button {
+  background: var(--accent) !important;
+  color: #fff !important;
+}
+.fc .fc-today-button:hover {
+  background: var(--accent-h) !important;
+}
+/* 今日：只改數字顏色，無圓點 */
+.fc .fc-day-today {
+  background: rgba(0,122,255,.04) !important;
+}
+.fc .fc-day-today .fc-daygrid-day-number {
+  color: var(--accent) !important;
+  font-weight: 700 !important;
+}
+.fc-col-header-cell {
+  font-weight: 600 !important;
+  font-size: 11.5px !important;
+  text-transform: uppercase !important;
+  letter-spacing: .6px !important;
+  color: var(--text-3) !important;
+  padding: 8px 0 !important;
+}
+.fc-daygrid-day-number {
+  font-size: 13px !important;
+  color: var(--text-2) !important;
+  padding: 4px 7px !important;
+}
+.fc td, .fc th { border-color: var(--border) !important; }
+.fc-daygrid-event {
+  border: none !important;
+  border-radius: 6px !important;
+  margin: 1px 3px !important;
+}
+.fc-daygrid-event .fc-event-main { padding: 2px 5px !important; }
+.fc-list-event-dot { border-radius: 50% !important; }
+
+/* Event card content */
+.ev { display: flex; flex-direction: column; gap: .5px; padding: 1px 0; }
+.ev-t {
+  font-size: 11.5px; font-weight: 600; line-height: 1.3;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: #fff;
+  display: flex; align-items: center; gap: 4px;
+}
+.ev-t-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev-sbadge {
+  flex-shrink: 0;
+  display: inline-block;
+  padding: 0 5px 1px;
+  border-radius: 8px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .2px;
+  color: #fff;
+  white-space: nowrap;
+  line-height: 1.6;
+  box-shadow: 0 1px 3px rgba(0,0,0,.18);
+}
+.ev-s { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(255,255,255,.75); }
+
+/* ═══════════════════════════════════════════════════════
+   Tooltip
+═══════════════════════════════════════════════════════ */
+#tip {
+  position: fixed;
+  background: rgba(28,28,30,0.90);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  color: #F5F5F7;
+  border-radius: var(--r-md);
+  padding: 13px 16px;
+  font-size: 13px;
+  line-height: 1.6;
+  max-width: 255px;
+  pointer-events: none;
+  z-index: 9999;
+  display: none;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid rgba(255,255,255,.09);
+}
+.tt-title { font-weight: 700; font-size: 13.5px; margin-bottom: 6px; }
+.tt-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 2px; }
+.tt-lbl { color: rgba(255,255,255,.45); min-width: 34px; flex-shrink: 0; font-size: 11.5px; }
+.tt-src { display: flex; align-items: center; gap: 6px; }
+.tt-src-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.tt-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════ SIDEBAR ═══════════════════════════ -->
+<aside id="sidebar">
+
+  <div id="sb-header">
+    <div id="sb-logo">
+      <div class="icon">📅</div>
+      <div>
+        <div class="title">專案行事曆</div>
+        <div class="sub">多來源整合</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sb-section-header">
+    <span class="sb-section-label">日曆來源</span>
+    <button id="settings-btn" onclick="showSettings()" title="狀態顏色設定">⚙</button>
+  </div>
+
+  <div id="src-section">
+    <div id="sheet-list"></div>
+    <button id="add-btn">＋ 新增來源</button>
+    <div id="add-form" hidden>
+      <div>
+        <span class="af-label" id="form-title">來源名稱</span>
+        <input class="af-input" id="new-name" placeholder="例：主要專案" maxlength="24"/>
+      </div>
+      <div>
+        <span class="af-label">Google Sheet 網址</span>
+        <input class="af-input" id="new-url" placeholder="https://docs.google.com/spreadsheets/d/…"/>
+      </div>
+      <div class="af-actions">
+        <button class="btn-ok"     id="form-submit" onclick="submitAdd()">新增</button>
+        <button class="btn-cancel" onclick="closeForm()">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="settings-section" hidden>
+    <div class="sb-section-header" style="padding-top:8px">
+      <button class="settings-back" onclick="hideSettings()">‹</button>
+      <span class="sb-section-label">狀態顏色</span>
+      <div style="width:24px"></div>
+    </div>
+    <div id="status-panel"></div>
+    <button id="reset-colors-btn" onclick="resetStatusColors()">↺ 恢復預設</button>
+  </div>
+
+  <div id="sb-footer">
+    點色點可切換顏色 · 開關可複選顯示
+  </div>
+</aside>
+
+<!-- ═══════════════════════════ MAIN ═══════════════════════════ -->
+<main id="main">
+  <div id="topbar">
+    <div class="tb-pills" id="tb-pills"></div>
+    <div id="global-stat">尚未載入</div>
+  </div>
+  <div id="cal-wrap">
+    <div id="calendar"></div>
+  </div>
+</main>
+
+<div id="tip"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════
+   Palette（12 色，Apple-curated）
+═══════════════════════════════════════════════════════ */
+const PAL = [
+  '#007AFF','#34C759','#FF9500','#FF3B30',
+  '#AF52DE','#FF2D55','#5AC8FA','#FFCC00',
+  '#FF6B35','#00C7BE','#5E5CE6','#30B0C7',
+];
+
+/* D 欄狀態顏色（可自訂，存 localStorage）*/
+const DEFAULT_SCOLORS = [
+  { label:'進行中', color:'#0A84FF' },
+  { label:'已結案', color:'#8E8E93' },
+  { label:'暫停中', color:'#FF9500' },
+  { label:'已詢價', color:'#BF5AF2' },
+];
+let statusColors = JSON.parse(localStorage.getItem('calpro_status_colors') || 'null')
+                   || DEFAULT_SCOLORS.map(s => ({...s}));
+
+function sColor(s) {
+  if (!s) return '#636366';
+  for (const {label, color} of statusColors) if (s.includes(label)) return color;
+  return '#636366';
+}
+function saveStatusColors() {
+  localStorage.setItem('calpro_status_colors', JSON.stringify(statusColors));
+}
+
+/* ═══════════════════════════════════════════════════════
+   State
+═══════════════════════════════════════════════════════ */
+/* 預設來源（首次載入時自動填入）*/
+const DEFAULT_SHEETS = [
+  { id:'sh_d0', name:'Tommax',   url:'https://docs.google.com/spreadsheets/d/1x4Fhn4Km8Re0nNN5GNJui0T0BTvaVaOFCsvg9APMTuo/edit?gid=0#gid=0', ci:0, on:true },
+  { id:'sh_d1', name:'小強',     url:'https://docs.google.com/spreadsheets/d/1ffqWimt_oniqhWNdEbQB8IlR5zXU-ZwCkUSlzMvsZEA/edit?gid=0#gid=0', ci:1, on:true },
+  { id:'sh_d2', name:'AJDesign', url:'https://docs.google.com/spreadsheets/d/1AR4stddpa57RLYE3oy7uI_5UgbHa_AHm71U5Cy7Eb9o/edit?gid=0#gid=0', ci:2, on:true },
+];
+let sheets;
+{
+  const _s = localStorage.getItem('calpro_sheets');
+  sheets = _s ? JSON.parse(_s) : DEFAULT_SHEETS.map(s => ({...s}));
+  if (!_s) localStorage.setItem('calpro_sheets', JSON.stringify(sheets)); // 首次存入，保存開關狀態
+}
+let editingId = null;
+let cal;
+
+/* ═══════════════════════════════════════════════════════
+   FullCalendar Init
+═══════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  cal = new FullCalendar.Calendar(document.getElementById('calendar'), {
+    initialView:  'dayGridMonth',
+    locale:       'zh-tw',
+    headerToolbar: {
+      left:   'prev,next today',
+      center: 'title',
+      right:  'dayGridMonth,timeGridWeek,listMonth',
+    },
+    buttonText: { month:'月', week:'週', list:'清單', today:'今天' },
+    height: '100%',
+    eventContent(arg) {
+      const prog = arg.event.extendedProps.progress || '';
+      const stat = arg.event.extendedProps.status   || '';
+      const sc   = sColor(stat);
+      const d = document.createElement('div');
+      d.className = 'ev';
+      // 標題列：文字 + 狀態小點（帶狀態顏色）
+      d.innerHTML =
+        `<div class="ev-t">` +
+          `<span class="ev-t-label">${esc(arg.event.title)}</span>` +
+          (stat ? `<span class="ev-sbadge" data-status="${esc(stat)}" style="background:${sc}">${esc(stat)}</span>` : '') +
+        `</div>` +
+        (prog ? `<div class="ev-s">${esc(prog)}</div>` : '');
+      return { domNodes: [d] };
+    },
+    eventDidMount(info) {
+      // 底色來自來源（gvizParse 設定），不需在此加 border
+      info.el.addEventListener('mouseenter', e => showTip(e, info.event));
+      info.el.addEventListener('mouseleave',  hideTip);
+    },
+  });
+  cal.render();
+
+  renderSidebar();
+  renderTopPills();
+  sheets.filter(s => s.on).forEach(s => fetchSheet(s.id));
+  updateGlobalStat();
+});
+
+/* ═══════════════════════════════════════════════════════
+   Sidebar Render
+═══════════════════════════════════════════════════════ */
+function renderSidebar() {
+  const list = document.getElementById('sheet-list');
+  if (!sheets.length) {
+    list.innerHTML = `<div id="empty-hint">
+      <div class="em-icon">🗂</div>
+      <p>尚未新增任何來源<br/>點下方按鈕連接 Google Sheet</p>
+    </div>`;
+    return;
+  }
+  list.innerHTML = sheets.map(s => {
+    const c = PAL[s.ci % PAL.length];
+    const shortUrl = (s.url || '').replace('https://','').substring(0,30) + '…';
+    return `<div class="sc${s.on ? '' : ' sc-off'}" data-id="${s.id}">
+      <div class="sc-dot-shell" id="sh-${s.id}">
+        <div class="sc-dot" style="background:${c}"
+             onclick="cycleColor('${s.id}')" title="點擊切換顏色"></div>
+      </div>
+      <div class="sc-info">
+        <span class="sc-name">${esc(s.name)}</span>
+        <span class="sc-stat" id="ss-${s.id}">${shortUrl}</span>
+      </div>
+      <label class="ios-toggle" title="${s.on ? '已啟用' : '已停用'}">
+        <input type="checkbox" ${s.on ? 'checked' : ''}
+               onchange="toggleSheet('${s.id}', this.checked)"/>
+        <div class="ios-track"></div>
+        <div class="ios-thumb"></div>
+      </label>
+      <button class="sc-edit" onclick="startEdit('${s.id}')" title="編輯">✎</button>
+      <button class="sc-del"  onclick="delSheet('${s.id}')" title="移除">×</button>
+    </div>`;
+  }).join('');
+}
+
+/* ═══════════════════════════════════════════════════════
+   Top Pills（已啟用來源 badge）
+═══════════════════════════════════════════════════════ */
+function renderTopPills() {
+  const wrap = document.getElementById('tb-pills');
+  wrap.innerHTML = sheets.map(s => {
+    const c = PAL[s.ci % PAL.length];
+    return `<div class="tb-pill${s.on ? '' : ' tb-pill-off'}"
+                 style="${s.on ? `background:${c}CC` : ''}">
+      <div class="p-dot"></div>${esc(s.name)}
+    </div>`;
+  }).join('') || `<span style="font-size:12px;color:var(--text-3)">← 左側新增來源</span>`;
+}
+
+/* ═══════════════════════════════════════════════════════
+   Add Sheet
+═══════════════════════════════════════════════════════ */
+document.getElementById('add-btn').addEventListener('click', () => {
+  // 若正在編輯，先關閉再開新增模式
+  editingId = null;
+  document.getElementById('form-title').textContent  = '來源名稱';
+  document.getElementById('form-submit').textContent = '新增';
+  document.getElementById('new-name').value = '';
+  document.getElementById('new-url').value  = '';
+  const form = document.getElementById('add-form');
+  form.hidden = false;
+  document.getElementById('new-name').focus();
+});
+
+document.getElementById('new-url').addEventListener('keydown', e => {
+  if (e.key === 'Enter') submitAdd();
+});
+
+function closeForm() {
+  editingId = null;
+  document.getElementById('add-form').hidden = true;
+  document.getElementById('new-name').value = '';
+  document.getElementById('new-url').value  = '';
+  document.getElementById('form-title').textContent  = '來源名稱';
+  document.getElementById('form-submit').textContent = '新增';
+}
+
+function submitAdd() {
+  // 若在編輯模式，導向編輯流程
+  if (editingId) { submitEdit(); return; }
+
+  const name = document.getElementById('new-name').value.trim();
+  const url  = document.getElementById('new-url').value.trim();
+  if (!name) { flash(document.getElementById('new-name')); return; }
+  if (!url)  { flash(document.getElementById('new-url'));  return; }
+
+  const sh = { id: 'sh' + Date.now(), name, url, ci: sheets.length, on: true };
+  sheets.push(sh);
+  save();
+  renderSidebar();
+  renderTopPills();
+  closeForm();
+  fetchSheet(sh.id);
+}
+
+/* ═══════════════════════════════════════════════════════
+   Edit Sheet（名稱 & URL）
+═══════════════════════════════════════════════════════ */
+function startEdit(id) {
+  const sh = sheets.find(s => s.id === id);
+  if (!sh) return;
+  editingId = id;
+  document.getElementById('new-name').value = sh.name;
+  document.getElementById('new-url').value  = sh.url;
+  document.getElementById('form-title').textContent  = '編輯來源';
+  document.getElementById('form-submit').textContent = '儲存';
+  document.getElementById('add-form').hidden = false;
+  document.getElementById('new-name').focus();
+}
+
+function submitEdit() {
+  const sh = sheets.find(s => s.id === editingId);
+  if (!sh) { closeForm(); return; }
+
+  const name = document.getElementById('new-name').value.trim();
+  const url  = document.getElementById('new-url').value.trim();
+  if (!name) { flash(document.getElementById('new-name')); return; }
+  if (!url)  { flash(document.getElementById('new-url'));  return; }
+
+  const urlChanged = sh.url !== url;
+  sh.name = name;
+  sh.url  = url;
+  save();
+
+  const id = editingId;
+  closeForm();        // resets editingId
+  renderSidebar();
+  renderTopPills();
+
+  // 若 URL 變動且來源已啟用，重新拉資料
+  if (urlChanged && sh.on) {
+    const src = cal.getEventSourceById(id);
+    if (src) src.remove();
+    fetchSheet(id);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   Status Color Settings
+═══════════════════════════════════════════════════════ */
+function showSettings() {
+  document.getElementById('src-section').hidden     = true;
+  document.getElementById('settings-section').hidden = false;
+  renderStatusPanel();
+}
+function hideSettings() {
+  document.getElementById('settings-section').hidden = true;
+  document.getElementById('src-section').hidden      = false;
+}
+function renderStatusPanel() {
+  document.getElementById('status-panel').innerHTML = statusColors.map((sc, i) =>
+    `<div class="sp-row">
+      <div class="sp-swatch" style="background:${sc.color}" id="sp-sw-${i}">
+        <input type="color" value="${sc.color}"
+               oninput="onStatusColorInput(${i},this.value)"
+               onchange="saveStatusColors()"/>
+      </div>
+      <span class="sp-label">${esc(sc.label)}</span>
+      <span class="sp-hex" id="sp-hex-${i}">${sc.color}</span>
+    </div>`
+  ).join('');
+}
+function onStatusColorInput(i, color) {
+  statusColors[i].color = color;
+  const sw = document.getElementById(`sp-sw-${i}`);
+  const hx = document.getElementById(`sp-hex-${i}`);
+  if (sw) sw.style.background = color;
+  if (hx) hx.textContent = color;
+  applyStatusColorsToDom();
+}
+function applyStatusColorsToDom() {
+  document.querySelectorAll('.ev-sbadge[data-status]').forEach(el => {
+    el.style.background = sColor(el.getAttribute('data-status'));
+  });
+}
+function resetStatusColors() {
+  statusColors = DEFAULT_SCOLORS.map(s => ({...s}));
+  saveStatusColors();
+  renderStatusPanel();
+  applyStatusColorsToDom();
+}
+
+/* ═══════════════════════════════════════════════════════
+   Remove Sheet
+═══════════════════════════════════════════════════════ */
+function delSheet(id) {
+  const src = cal.getEventSourceById(id);
+  if (src) src.remove();
+  sheets = sheets.filter(s => s.id !== id);
+  save();
+  renderSidebar();
+  renderTopPills();
+  updateGlobalStat();
+}
+
+/* ═══════════════════════════════════════════════════════
+   Toggle Sheet
+═══════════════════════════════════════════════════════ */
+function toggleSheet(id, on) {
+  const sh = sheets.find(s => s.id === id);
+  if (!sh) return;
+  sh.on = on;
+  save();
+
+  document.querySelector(`.sc[data-id="${id}"]`)?.classList.toggle('sc-off', !on);
+
+  if (on) {
+    fetchSheet(id);
+  } else {
+    const src = cal.getEventSourceById(id);
+    if (src) src.remove();
+    setStat(id, sh.url.replace('https://','').substring(0,30) + '…', '');
+  }
+  renderTopPills();
+  updateGlobalStat();
+}
+
+/* ═══════════════════════════════════════════════════════
+   Cycle Color
+═══════════════════════════════════════════════════════ */
+function cycleColor(id) {
+  const sh = sheets.find(s => s.id === id);
+  if (!sh) return;
+  sh.ci = (sh.ci + 1) % PAL.length;
+  save();
+
+  const c = PAL[sh.ci];
+  document.querySelector(`#sh-${id} .sc-dot`).style.background = c;
+
+  // Re-render event source with new color
+  const src = cal.getEventSourceById(id);
+  if (src && sh.on) { src.remove(); fetchSheet(id); }
+  renderTopPills();
+}
+
+/* ═══════════════════════════════════════════════════════
+   Fetch Sheet Data
+═══════════════════════════════════════════════════════ */
+function fetchSheet(id) {
+  const sh = sheets.find(s => s.id === id);
+  if (!sh) return;
+  setLoading(id, true);
+
+  if (sh.url.includes('/spreadsheets/d/')) {
+    fetchGviz(id, sh.url);
+  } else {
+    setLoading(id, false);
+    setStat(id, '❌ 需要 Google Sheet 網址', 's-err');
+  }
+}
+
+/* gviz JSONP */
+function fetchGviz(id, url) {
+  const ids  = parseSheetUrl(url);
+  if (!ids.sid) { setStat(id,'❌ 無效網址','s-err'); setErr(id); setLoading(id,false); return; }
+
+  const cb   = 'cb' + Date.now() + '_' + id.replace(/\W/g,'');
+  const scr  = document.createElement('script');
+  const req  = `https://docs.google.com/spreadsheets/d/${ids.sid}/gviz/tq` +
+               `?tqx=responseHandler:${cb}&gid=${ids.gid}`;
+  const tout = setTimeout(() => { done(); setStat(id,'❌ 逾時','s-err'); setErr(id); }, 15000);
+
+  function done() { clearTimeout(tout); delete window[cb]; scr.parentNode?.removeChild(scr); }
+
+  window[cb] = data => {
+    done();
+    if (data?.status === 'error') {
+      const m = data.errors?.[0]?.message || '未知錯誤';
+      setStat(id,'❌ '+m,'s-err'); setErr(id); return;
+    }
+    if (!data?.table) { setStat(id,'❌ 資料異常','s-err'); setErr(id); return; }
+    const evs = gvizParse(data.table, id);
+    addEvSrc(id, evs);
+    setLoading(id, false);
+    setStat(id, `✓ ${evs.length} 筆`, 's-ok');
+    updateGlobalStat();
+  };
+  scr.onerror = () => { done(); setStat(id,'❌ Sheet 未公開或網址錯誤','s-err'); setErr(id); };
+  scr.src = req;
+  document.head.appendChild(scr);
+}
+
+/* ═══════════════════════════════════════════════════════
+   Event Source Management
+═══════════════════════════════════════════════════════ */
+function addEvSrc(id, events) {
+  const ex = cal.getEventSourceById(id);
+  if (ex) ex.remove();
+  // 顏色已在每筆 event 的 backgroundColor 設定，source 不設色
+  cal.addEventSource({ id, events });
+}
+
+/* ═══════════════════════════════════════════════════════
+   gviz Parser
+═══════════════════════════════════════════════════════ */
+function gvizParse(table, sheetId) {
+  // 底色 = 來源 Sheet 顏色（主要識別）；狀態色改顯示為事件內小點
+  const sh  = sheets.find(s => s.id === sheetId);
+  const bgc = sh ? PAL[sh.ci % PAL.length] : '#636366';
+
+  return (table.rows||[]).flatMap(row => {
+    const c    = row.c || [];
+    const date = parseDateCell(c[0]);
+    const proj = c[1]?.v ? String(c[1].v).trim() : '';    // B 項目
+    const prog = c[2]?.v ? String(c[2].v).trim() : '';    // C 進度
+    const stat = c[3]?.v ? String(c[3].v).trim() : '';    // D 狀態
+    if (!proj || !date) return [];
+    return [{
+      title: proj, start: date, allDay: true,
+      backgroundColor: bgc,
+      borderColor: 'transparent',
+      extendedProps: { progress: prog, status: stat, sheetId },
+    }];
+  });
+}
+
+function parseDateCell(cell) {
+  if (!cell?.v) return null;
+  const m = String(cell.v).match(/Date\((\d+),(\d+),(\d+)\)/);
+  if (m) return `${m[1]}-${String(+m[2]+1).padStart(2,'0')}-${String(+m[3]).padStart(2,'0')}`;
+  if (cell.f) {
+    const s = cell.f.trim().replace(/\//g,'-');
+    const n = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (n) return `${n[1]}-${n[2].padStart(2,'0')}-${n[3].padStart(2,'0')}`;
+  }
+  return null;
+}
+
+function parseSheetUrl(url) {
+  const m1 = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+  const m2 = url.match(/[#&?]gid=(\d+)/);
+  return { sid: m1?.[1]||null, gid: m2?.[1]||'0' };
+}
+
+/* ═══════════════════════════════════════════════════════
+   UI Helpers
+═══════════════════════════════════════════════════════ */
+function setLoading(id, on) {
+  document.getElementById('sh-'+id)?.classList.toggle('sc-loading', on);
+  if (on) setStat(id, '讀取中…', '');
+}
+function setErr(id) {
+  setLoading(id, false);
+  document.getElementById('sh-'+id)?.classList.add('sc-error');
+  updateGlobalStat();
+}
+function setStat(id, text, cls='') {
+  const el = document.getElementById('ss-'+id);
+  if (!el) return;
+  el.textContent = text;
+  el.className = 'sc-stat ' + cls;
+}
+
+function updateGlobalStat() {
+  const el  = document.getElementById('global-stat');
+  const on  = sheets.filter(s => s.on).length;
+  const n   = cal ? cal.getEvents().length : 0;
+  if (!on)  { el.textContent = '未選擇來源'; el.className = ''; return; }
+  el.textContent = `${on} 個來源・${n} 筆事件`;
+  el.className = 'gs-ok';
+}
+
+function flash(el) {
+  el.style.boxShadow = '0 0 0 3px rgba(255,59,48,.4)';
+  el.style.borderColor = 'var(--red)';
+  setTimeout(() => { el.style.boxShadow=''; el.style.borderColor=''; }, 800);
+  el.focus();
+}
+
+function save() {
+  localStorage.setItem('calpro_sheets', JSON.stringify(sheets));
+}
+
+/* ═══════════════════════════════════════════════════════
+   Tooltip
+═══════════════════════════════════════════════════════ */
+const tip = document.getElementById('tip');
+
+function showTip(e, ev) {
+  const p  = ev.extendedProps;
+  const sh = sheets.find(s => s.id === p.sheetId);
+  const sc = sh ? PAL[sh.ci % PAL.length] : '#888'; // 來源色
+  const bc = sColor(p.status);                        // 狀態色
+
+  let h = `<div class="tt-title">${esc(ev.title)}</div>`;
+  // C欄：進度細節
+  if (p.progress) h += tr('進度', esc(p.progress));
+  // D欄：狀態 badge
+  if (p.status) {
+    h += `<div class="tt-row"><span class="tt-lbl">狀態</span>
+      <span class="tt-badge" style="background:${bc}28;color:${bc};border:1px solid ${bc}50">
+        ${esc(p.status)}</span></div>`;
+  }
+  // 來源 Sheet
+  if (sh) {
+    h += `<div class="tt-row"><span class="tt-lbl">來源</span>
+      <span class="tt-src">
+        <span class="tt-src-dot" style="background:${sc}"></span>${esc(sh.name)}
+      </span></div>`;
+  }
+
+  tip.innerHTML = h;
+  tip.style.display = 'block';
+  moveTip(e);
+}
+function hideTip() { tip.style.display='none'; }
+document.addEventListener('mousemove', e => { if (tip.style.display==='block') moveTip(e); });
+function moveTip(e) {
+  const x=e.clientX+14, y=e.clientY+14;
+  tip.style.left = (x+tip.offsetWidth  > innerWidth  ? x-tip.offsetWidth -28:x)+'px';
+  tip.style.top  = (y+tip.offsetHeight > innerHeight ? y-tip.offsetHeight-28:y)+'px';
+}
+function tr(lbl, val) {
+  return `<div class="tt-row"><span class="tt-lbl">${lbl}</span><span>${val}</span></div>`;
+}
+function fmtDate(d) {
+  if (!d) return '';
+  return new Date(d+'T12:00:00').toLocaleDateString('zh-TW',
+    { year:'numeric', month:'long', day:'numeric', weekday:'short' });
+}
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>
